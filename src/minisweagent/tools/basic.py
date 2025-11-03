@@ -1,6 +1,6 @@
 """Basic, safe local tools: read_file and write_file.
 
-All tools are synchronous and return a dict matching the environment
+Both tools are synchronous and return a dict matching the environment
 execute result shape: {"output": str, "returncode": int}.
 
 Safety considerations (kept simple on purpose for a starter set):
