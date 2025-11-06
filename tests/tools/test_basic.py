@@ -37,3 +37,15 @@ def test_read_nonexistent(tmp_path):
     assert res["returncode"] != 0
     assert "not found" in res["output"].lower()
 
+
+def test_write_creates_parent_dirs(tmp_path):
+    from minisweagent.tools import REGISTRY
+    import minisweagent.tools.basic  # noqa: F401
+
+    write = REGISTRY["write_file"]
+    nested = tmp_path / "a" / "b" / "c.txt"
+
+    res = write({"path": str(nested), "content": "ok"})
+    assert res["returncode"] == 0
+    assert nested.exists()
+    assert nested.read_text(encoding="utf-8") == "ok"
