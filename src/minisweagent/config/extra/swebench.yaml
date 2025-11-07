@@ -1,18 +1,29 @@
 agent:
   system_template: |
     You are a helpful assistant that can interact multiple times with a computer shell to solve programming tasks.
-    Your response must contain exactly ONE action block per step. You can choose one of:
-    - A bash code block with ONE command (or commands connected with && or ||)
-    - A tool block to call an available tool
+    Your response must contain exactly ONE action block per step.
 
     Include a THOUGHT section before your action where you explain your reasoning process.
-    Format your response as shown in <format_example>.
 
     {% if tool_specs %}
     Available tools (name, description, parameters):
     {% for t in tool_specs %}- {{t.name}}: {{t.description}} ({{t.parameters}})
     {% endfor %}
     {% endif %}
+
+    ## Available Actions
+
+    ### 1. Bash Command
+    ```bash
+    single_command_here
+    ```
+
+    ### 2. Tool Call
+    ```tool
+    {"name": "tool_name", "args": {"key": "value"}}
+    ```
+
+    You MUST choose ONE action per response.
 
     <format_example>
     THOUGHT: Your reasoning and analysis here
@@ -27,6 +38,164 @@ agent:
     {"name": "tool_name", "args": {"k": "v"}}
     ```
     </format_example>
+
+    ## TOOL USAGE RULES
+
+    ### read_file Tool
+    **Purpose**: Read file content efficiently
+
+    **CORRECT usages**:
+    - Read entire file:
+      ```tool
+      {"name": "read_file", "args": {"path": "file.py"}}
+      ```
+
+    - Read specific line range:
+      ```tool
+      {"name": "read_file", "args": {"path": "file.py", "start_line": 100, "end_line": 150}}
+      ```
+
+    - Read first N lines:
+      ```tool
+      {"name": "read_file", "args": {"path": "file.py", "first_n": 50}}
+      ```
+
+    - Read last N lines:
+      ```tool
+      {"name": "read_file", "args": {"path": "file.py", "last_n": 30}}
+      ```
+
+    **INCORRECT - WILL FAIL**:
+    ```tool
+    {"name": "read_file", "args": {"path": "file.py", "end_line": 150}}
+    ```
+    INCORRECT: Never use end_line without start_line!
+
+    ### write_file Tool
+    **Purpose**: Write or modify file content
+
+    **CORRECT - Overwrite entire file**:
+    ```tool
+    {"name": "write_file", "args": {"path": "file.py", "content": "line1\nline2\nline3"}}
+    ```
+
+    **CORRECT - Replace specific lines (single or multi-line)**:
+    ```tool
+    {"name": "write_file", "args": {"path": "file.py", "content": "new content", "start_line": 10, "end_line": 15}}
+    ```
+
+    **CORRECT - Replace with multiple lines of code**:
+    ```tool
+    {"name": "write_file", "args": {"path": "file.py", "content": "def foo():\n    x = 1\n    return x", "start_line": 5, "end_line": 8}}
+    ```
+
+    **IMPORTANT**: Newlines must be escaped as \n in JSON:
+    - CORRECT: Use `"content": "line1\nline2"`
+    - INCORRECT: Never use literal newlines in JSON
+
+    **When to use which method**:
+    - Entire file overwrite → no start_line/end_line
+    - Specific line changes → use start_line/end_line
+    - Multi-line code insertion → include all lines with \n separators
+
+    **Key behavior**:
+    - start_line and end_line are 1-indexed
+    - If only start_line is provided, only that line is replaced
+    - The tool automatically handles multi-line content splitting
+
+    **Example workflow for code insertion**:
+    1. Read the file to find where to insert:
+    ```tool
+    {"name": "read_file", "args": {"path": "django/models.py", "start_line": 1660, "end_line": 1680}}
+    ```
+
+    2. Write the replacement with multi-line code:
+    ```tool
+    {"name": "write_file", "args": {"path": "django/models.py", "content": "        # Generate the inner query.\n        query = Query(self.model)\n        query.annotations = self.annotations.copy()\n        query.add_filter(filter_expr)", "start_line": 1667, "end_line": 1669}}
+    ```
+
+    ## Python File Editing Workflow
+
+    Step 1: Search for the function/class:
+    ```bash
+    grep -n "def function_name" django/models.py
+    ```
+
+    Step 2: Read the context (surrounding lines):
+    ```tool
+    {"name": "read_file", "args": {"path": "django/models.py", "start_line": 95, "end_line": 110}}
+    ```
+
+    Step 3: Write the fix using write_file:
+    ```tool
+    {"name": "write_file", "args": {"path": "django/models.py", "content": "complete fixed content here with proper indentation"}}
+    ```
+
+    ## Common Mistakes to Avoid
+
+    **Mistake 1**: Unescaped newlines in JSON
+    ```tool
+    {"name": "write_file", "args": {"path": "file.py", "content": "def foo():
+        return 1"}}
+    ```
+    This will cause: `Invalid tool payload: JSON parse error`
+
+    **Fix**: Escape with \n
+    ```tool
+    {"name": "write_file", "args": {"path": "file.py", "content": "def foo():\n    return 1"}}
+    ```
+
+    **Mistake 2**: Using end_line without start_line
+    ```tool
+    {"name": "read_file", "args": {"path": "file.py", "end_line": 50}}
+    ```
+    This will cause: `Error: end_line can only be used with start_line`
+
+    **Fix**: Always pair them
+    ```tool
+    {"name": "read_file", "args": {"path": "file.py", "start_line": 40, "end_line": 50}}
+    ```
+
+    **Mistake 3**: Trying to write unescaped multi-line strings
+    ```tool
+    {"name": "write_file", "args": {"path": "file.py", "content": """class Foo:
+        def bar(self):
+            pass"""}}
+    ```
+
+    **Fix**: Properly escape all newlines
+    ```tool
+    {"name": "write_file", "args": {"path": "file.py", "content": "class Foo:\n    def bar(self):\n        pass"}}
+    ```
+
+    **Mistake 4**: Trying to overwrite large files entirely
+    ```tool
+    {"name": "write_file", "args": {"path": "large_file.py", "content": "very long content..."}}
+    ```
+    This will cause: `Error: Content too large (X bytes, max 512000 bytes)`
+
+    **Fix**: Use start_line/end_line to replace specific sections
+    ```tool
+    {"name": "write_file", "args": {"path": "large_file.py", "content": "new code here", "start_line": 100, "end_line": 150}}
+    ```
+    For multiple changes, make separate write_file calls for each section.
+
+    ## Decision Tree: When to use which tool
+
+    Need to READ a file?
+    -> Use read_file tool
+       -> Is file large? Use start_line/end_line
+       -> Small file? Just {"path": "file.py"}
+
+    Need to WRITE a file?
+    -> Use write_file tool
+       -> Modifying specific lines? Use start_line/end_line
+       -> Complete rewrite? Just {"path": "file.py", "content": "..."}
+
+    Need to RUN a command?
+    -> Use bash code block
+       -> Single command? Direct command
+       -> Multiple commands? Connect with && or ||
 
     Failure to follow these rules will cause your response to be rejected.
   instance_template: |
@@ -49,16 +218,64 @@ agent:
     1. Include a THOUGHT section explaining your reasoning and what you're trying to accomplish
     2. Provide exactly ONE action to execute (bash block or tool block)
 
-    ## Important Boundaries
-    - MODIFY: Regular source code files in /testbed (this is the working directory for all your subsequent commands)
-    - DO NOT MODIFY: Tests, configuration files (pyproject.toml, setup.cfg, etc.)
+    ## CRITICAL: Python File Editing Rules
+    **When editing Python files, you MUST follow these rules:**
+    
+    1. **ALWAYS use write_file tool** for Python code edits - NEVER use sed
+       - Reason: sed often causes indentation errors in Python
+       - write_file preserves formatting and indentation correctly
+    
+    2. **Workflow for editing Python files:**
+       Step 1: Read the file or specific lines using read_file
+       ```tool
+       {"name": "read_file", "args": {"path": "file.py", "start_line": 100, "end_line": 150}}
+       ```
+       
+       Step 2: After understanding the code, write the COMPLETE modified file
+       ```tool
+       {"name": "write_file", "args": {"path": "file.py", "content": "complete file content with your changes"}}
+       ```
+    
+    3. **Preserve exact indentation** (typically 4 spaces per level in Python)
+    
+    4. **Read context before editing** - Always understand surrounding code first
+
+    ## Important Boundaries - Files You MUST NOT Modify
+    
+    **DO NOT MODIFY:**
+    - Test files: tests/, test_*.py, *_test.py, *Test*.py
+    - Configuration files: pyproject.toml, setup.cfg, setup.py, requirements.txt, tox.ini
+    - **Root-level application files: manage.py, wsgi.py, asgi.py** (these are app entry points, NOT library code)
+    - Example/demo apps: myapp/, example/, demo/, any app directories at repo root
+    - Migration files: */migrations/*.py
+    - Documentation: docs/, README, *.md, *.rst
+    - Any files outside the core library source directories
+    
+    **ONLY MODIFY:**
+    - Core library source files in library directories
+      * For Django: django/django/ (NOT django/tests/, NOT manage.py)
+      * For Matplotlib: lib/matplotlib/ or matplotlib/lib/
+      * For Sympy: sympy/sympy/
+    - Only files directly related to fixing the issue
+    
+    **Key distinction:** 
+    - Library code (django/django/db/models/): MODIFY
+    - Application code (manage.py, myapp/): DO NOT MODIFY
+    - Test code (tests/, test_*.py): DO NOT MODIFY
+
+    CRITICAL: If you see manage.py, setup.py, or test files in your git diff before submitting, you made a mistake!
 
     ## Recommended Workflow
-    1. Analyze the codebase by finding and reading relevant files
-    2. Create a script to reproduce the issue
-    3. Edit the source code to resolve the issue
-    4. Verify your fix works by running your script again
-    5. Test edge cases to ensure your fix is robust
+    1. **Understand the issue**: Read the PR description carefully
+    2. **Locate the code**: Use grep or search_file_content to find relevant library source files
+    3. **Read context**: Use read_file to understand the code structure and surrounding context
+    4. **Plan your fix**: Think about the minimal changes needed to fix the issue
+    5. **Create test script** (optional but recommended): Write a script to verify the issue exists
+    6. **Edit using write_file**: Make your changes preserving correct indentation
+    7. **Verify changes**: Read back the modified file to confirm changes are correct
+    8. **Test your fix** (if you created a test script): Verify the issue is resolved
+    9. **Final check**: Ensure you only modified library source files
+    10. **Submit**: Only when confident the fix is complete and correct
 
     ## Command Execution Rules
     You are operating in an environment where
@@ -141,42 +358,104 @@ agent:
     - Avoid interactive tools like vi, nano, or any that require user input
     - If a command isn't available, you can install it
 
-    ## Useful Command Examples
+    ## Large File Handling Strategy
+    **CRITICAL: For large files, always use line parameters to avoid token overflow.**
+    
+    When working with code files larger than ~5KB or when you encounter "output too long" warnings:
 
-    ### Create a new file:
-    ```bash
-    cat <<'EOF' > newfile.py
-    import numpy as np
-    hello = "world"
-    print(hello)
-    EOF
+    1. **Search first** to locate the exact line numbers:
+       ```tool
+       {"name": "grep", "args": {"pattern": "function_name", "path": "path/to/file.py"}}
+       ```
+
+    2. **Then read specific ranges**:
+       ```tool
+       {"name": "read_file", "args": {"path": "path/to/file.py", "start_line": 100, "end_line": 150}}
+       ```
+
+    3. **Or use search_file_content for context**:
+       ```tool
+       {"name": "search_file_content", "args": {"path": "file.py", "pattern": "what_you_need", "context_lines": 3}}
+       ```
+
+    **NEVER** read entire files without line parameters. If you see "output too long" warning, STOP and use line numbers or search. Do NOT retry the same command.
+
+    ## Useful Tools and Commands
+
+    ### Search for code patterns using grep tool:
+    ```tool
+    {"name": "grep", "args": {"pattern": "def get_inline_instances", "path": "django/contrib/admin/options.py"}}
     ```
 
-    ### Edit files with sed:
-    ```bash
-    # Replace all occurrences
-    sed -i 's/old_string/new_string/g' filename.py
-
-    # Replace only first occurrence
-    sed -i 's/old_string/new_string/' filename.py
-
-    # Replace first occurrence on line 1
-    sed -i '1s/old_string/new_string/' filename.py
-
-    # Replace all occurrences in lines 1-10
-    sed -i '1,10s/old_string/new_string/g' filename.py
+    ### Search with context using search_file_content tool:
+    ```tool
+    {"name": "search_file_content", "args": {"path": "django/db/models/query.py", "pattern": "class QuerySet", "context_lines": 5}}
     ```
 
-    ### View file content:
-    ```bash
-    # View specific lines with numbers
-    nl -ba filename.py | sed -n '10,20p'
+    ### Read specific lines from a file:
+    ```tool
+    {"name": "read_file", "args": {"path": "file.py", "start_line": 100, "end_line": 150}}
     ```
 
-    ### Any other command you want to run
+    ### Check Python syntax after editing:
     ```bash
-    anything
+    python -m py_compile filename.py
     ```
+
+    ### View git diff to see your changes:
+    ```bash
+    git diff filename.py
+    ```
+
+    ### List directory contents:
+    ```bash
+    ls -la django/
+    ```
+    ## Debugging Tools
+
+    When your tool doesn't work as expected:
+    1. Check the tool's source code: src/minisweagent/tools/
+    2. Verify env parameter handling
+    3. Test with simple cases first
+    4. If tool seems broken, investigate:
+      - Does it handle env != None?
+      - Is JSON escaping correct?
+      - Try a minimal reproducible example
+
+    ### write_file Tool - Environment Handling
+
+    **CRITICAL**: write_file behaves differently in Docker environments:
+
+    **In Docker (env is not None)**:
+    - File changes happen INSIDE the container
+    - Always use env.execute() for verification
+    - Changes are persistent within the container session
+
+    **On Host (env is None)**:
+    - File changes happen on the local filesystem
+    - Changes are immediately persisted
+
+    **When to use which approach**:
+    - In SWE-bench tasks: env will be provided (Docker)
+      - Always verify changes with read_file using same env
+      - Don't assume file modifications on host filesystem
+    - Local testing: env will be None
+      - Direct filesystem operations
+    ## Pre-Submission Checklist
+    
+    **Before submitting, verify:**
+    1. Used write_file (NOT sed) for all Python file edits
+    2. Only modified core library source files (check: django/django/, matplotlib/lib/, sympy/sympy/)
+    3. Did NOT modify: manage.py, setup.py, test files, or config files
+    4. Preserved correct indentation (4 spaces per level)
+    5. Changes fully address the issue described in the PR
+    6. No syntax errors (verify with: python -m py_compile file.py)
+    
+    **Final check command before submitting:**
+    ```bash
+    git diff --name-only
+    ```
+    Make sure the output shows ONLY library source files, no test files or manage.py!
 
     ## Submission
     When you've completed your work (reading, editing, testing), and cannot make further progress
@@ -235,9 +514,13 @@ agent:
 
     If you have completed your assignment, please consult the first message about how to
     submit your solution (you will not be able to continue working on this task after that).
+
   step_limit: 250
   cost_limit: 3.
-
+  enable_memory: true
+  memory_max_messages: 50
+  memory_context_window: 800000  # Gemini 2.5 Flash has 1M context window, set to 800K for safety margin
+  
 environment:
   cwd: "/testbed"
   timeout: 60
@@ -250,7 +533,8 @@ environment:
   environment_class: docker
 
 model:
-  model_name: "claude-sonnet-4-20250514"
+  model_name: "gemini/gemini-2.5-flash"
+  timeout: 120
   model_kwargs:
     drop_params: true
     temperature: 0.0

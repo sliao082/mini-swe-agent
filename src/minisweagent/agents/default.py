@@ -1,5 +1,6 @@
 """Basic agent class. See https://mini-swe-agent.com/latest/advanced/control_flow/ for visual explanation."""
 
+import logging
 import re
 import subprocess
 from collections.abc import Callable
@@ -62,6 +63,7 @@ class AgentConfig:
     # Memory settings
     enable_memory: bool = False
     memory_max_messages: int = 50
+    memory_context_window: int | None = None  # Max tokens, None = disable token-based compression
     memory_dir: str = ""
     memory_session_id: str = ""
     memory_load_session: bool = False
@@ -105,8 +107,12 @@ class DefaultAgent:
         self.history_manager = None
         self.session_memory = None
         if self.config.enable_memory:
+            # Get model name for token counting
+            model_name = getattr(self.model.config, "model_name", None) if hasattr(self.model, "config") else None
             self.history_manager = HistoryManager(
-                max_messages=self.config.memory_max_messages
+                max_messages=self.config.memory_max_messages,
+                context_window=self.config.memory_context_window,
+                model_name=model_name,
             )
             if self.config.memory_dir:
                 from pathlib import Path
@@ -170,7 +176,14 @@ class DefaultAgent:
         # Compress message history if memory is enabled
         messages_to_send = self.messages
         if self.config.enable_memory and self.history_manager:
+            logger = logging.getLogger("minisweagent.memory.history")
+            logger.info(f"Preparing to query model - current message count: {len(self.messages)}")
             messages_to_send = self.history_manager.compress_messages(self.messages)
+            if len(messages_to_send) < len(self.messages):
+                logger.info(f"After compression: {len(messages_to_send)} messages will be sent")
+        else:
+            logger = logging.getLogger("minisweagent.agents.default")
+            logger.debug(f"Querying model - sending {len(messages_to_send)} messages")
 
         response = self.model.query(messages_to_send)
         self.add_message("assistant", **response)

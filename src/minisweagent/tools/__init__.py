@@ -31,17 +31,14 @@ class Tool(Protocol):
 
     def __call__(self, args: dict, env: Any | None = None) -> dict: ...
 
-
 # Global registry
 REGISTRY: dict[str, Tool] = {}
-
 
 def register(tool: Tool) -> Tool:
     """Register a tool instance in the global REGISTRY and return it."""
     logger.info(f"Registering tool: {tool.name}")
     REGISTRY[tool.name] = tool
     return tool
-
 
 def list_tool_specs() -> list[dict[str, Any]]:
     """Return lightweight specs for all registered tools.
@@ -57,10 +54,22 @@ def list_tool_specs() -> list[dict[str, Any]]:
         })
     return specs
 
-
-__all__ = ["Tool", "REGISTRY", "register", "list_tool_specs"]
-<<<<<<< HEAD
-
+# Import all tools
+from .basic import ReadFile, WriteFile
+from .grep import Grep
+from .search_file_content import SearchFileContent
+from .web_search import WebSearch
 from .todo_task import todo_task
-=======
->>>>>>> write
+
+__all__ = [
+    "Tool", 
+    "REGISTRY", 
+    "register", 
+    "list_tool_specs",
+    "ReadFile",
+    "WriteFile",
+    "Grep",
+    "SearchFileContent",
+    "WebSearch",
+    "todo_task",
+]
