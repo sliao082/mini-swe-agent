@@ -184,3 +184,6 @@ pyrightconfig.json
 
 # End of https://www.toptal.com/developers/gitignore/api/python
 unicview-1d8be689e607.json
+
+
+.DS_Store
