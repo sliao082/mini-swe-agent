@@ -27,10 +27,14 @@ from minisweagent.run.extra.utils.batch_progress import RunBatchProgressManager
 
 try:  # pragma: no cover
     import minisweagent.tools.basic  # noqa: F401
+    import minisweagent.tools.grep  # noqa: F401
+    import minisweagent.tools.search_file_content  # noqa: F401
+    import minisweagent.tools.todo_task  # noqa: F401
+    import minisweagent.tools.web_search  # noqa: F401
 except Exception:  # noqa: BLE001
     pass
 from minisweagent.run.utils.save import save_traj
-from minisweagent.utils.log import add_file_handler, logger
+from minisweagent.utils.log import logger
 
 _HELP_TEXT = """Run mini-SWE-agent on SWEBench instances.
 
@@ -304,7 +308,6 @@ def main(
     output_path = Path(output)
     output_path.mkdir(parents=True, exist_ok=True)
     logger.info(f"Results will be saved to {output_path}")
-    add_file_handler(output_path / "minisweagent.log")
 
     dataset_path = DATASET_MAPPING.get(subset, subset)
     if subset in ["verified-40", "verified-45", "verified-50", "verified-45-extra", "verified-50-extra"]:

@@ -1,7 +1,7 @@
 patch.txt
 exit_statuses*.yaml
-preds.json
-*.traj.json
+# preds.json
+# *.traj.json
 .env
 traj.json
 # Mini-SWE-Agent local data
@@ -183,3 +183,4 @@ poetry.toml
 pyrightconfig.json
 
 # End of https://www.toptal.com/developers/gitignore/api/python
+unicview-1d8be689e607.json
