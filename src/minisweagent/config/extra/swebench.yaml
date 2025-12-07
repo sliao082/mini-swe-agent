@@ -44,6 +44,8 @@ agent:
     ### read_file Tool
     **Purpose**: Read file content efficiently
 
+    **Search first when possible**: Before calling `read_file`, try a targeted search (`grep -n pattern path/to/file.py` or `rg -n pattern path`) to locate the lines you need. Once you know the region, read only that slice with `start_line/end_line`, `first_n`, or `last_n`. Avoid full-file reads unless the file is tiny or you truly need the whole content.
+
     **CORRECT usages**:
     - Read entire file:
       ```tool
@@ -70,6 +72,7 @@ agent:
     {"name": "read_file", "args": {"path": "file.py", "end_line": 150}}
     ```
     INCORRECT: Never use end_line without start_line!
+    **IMPORTANT OUTPUT LIMIT**: Large files will be truncated and trigger warnings. If you see "output too long" you must immediately re-read a smaller slice using `start_line`/`end_line`, `first_n`, or `last_n` instead of repeating the same full-file request.
 
     ### write_file Tool
     **Purpose**: Write or modify file content
@@ -168,7 +171,18 @@ agent:
     {"name": "write_file", "args": {"path": "file.py", "content": "class Foo:\n    def bar(self):\n        pass"}}
     ```
 
-    **Mistake 4**: Trying to overwrite large files entirely
+    **Mistake 4**: Requesting entire huge files with read_file
+    ```tool
+    {"name": "read_file", "args": {"path": "tests/lint/unittest_lint.py"}}
+    ```
+    This will trigger: `The output of your last command was too long...` and wastes steps.
+
+    **Fix**: Always limit output for large files using ranges or head/tail
+    ```tool
+    {"name": "read_file", "args": {"path": "tests/lint/unittest_lint.py", "start_line": 1, "end_line": 80}}
+    ```
+
+    **Mistake 5**: Trying to overwrite large files entirely
     ```tool
     {"name": "write_file", "args": {"path": "large_file.py", "content": "very long content..."}}
     ```
@@ -267,15 +281,14 @@ agent:
 
     ## Recommended Workflow
     1. **Understand the issue**: Read the PR description carefully
-    2. **Locate the code**: Use grep or search_file_content to find relevant library source files
+    2. **Locate the code**: Use grep, find_definition, or search_file_content to find relevant library source files
     3. **Read context**: Use read_file to understand the code structure and surrounding context
     4. **Plan your fix**: Think about the minimal changes needed to fix the issue
-    5. **Create test script** (optional but recommended): Write a script to verify the issue exists
-    6. **Edit using write_file**: Make your changes preserving correct indentation
+    5. **Edit using write_file**: Make your changes preserving correct indentation
+    6. **Check syntax**: Use check_syntax tool to validate Python files have no syntax errors
     7. **Verify changes**: Read back the modified file to confirm changes are correct
-    8. **Test your fix** (if you created a test script): Verify the issue is resolved
-    9. **Final check**: Ensure you only modified library source files
-    10. **Submit**: Only when confident the fix is complete and correct
+    8. **Final check**: Ensure you only modified library source files
+    9. **Submit**: Only when confident the fix is complete and correct
 
     ## Command Execution Rules
     You are operating in an environment where
@@ -444,18 +457,32 @@ agent:
     ## Pre-Submission Checklist
     
     **Before submitting, verify:**
-    1. Used write_file (NOT sed) for all Python file edits
-    2. Only modified core library source files (check: django/django/, matplotlib/lib/, sympy/sympy/)
-    3. Did NOT modify: manage.py, setup.py, test files, or config files
-    4. Preserved correct indentation (4 spaces per level)
-    5. Changes fully address the issue described in the PR
-    6. No syntax errors (verify with: python -m py_compile file.py)
+    1. ✓ **TESTED your changes** using run_test tool - verify fix works!
+    2. ✓ **CHECKED syntax** using check_syntax tool - no Python errors
+    3. ✓ Used write_file (NOT sed) for all Python file edits
+    4. ✓ Only modified core library source files (check: django/django/, matplotlib/lib/, sympy/sympy/)
+    5. ✓ **CRITICAL**: Did NOT modify ANY test files (tests/, test_*.py, **/tests/**)
+    6. ✓ Did NOT modify: manage.py, setup.py, or config files
+    7. ✓ Preserved correct indentation (4 spaces per level)
+    8. ✓ Changes fully address the issue described in the PR
     
-    **Final check command before submitting:**
+    **🚫 FINAL CHECK - ABSOLUTELY REQUIRED 🚫**
+    Before submitting, run this command to check what files you modified:
     ```bash
     git diff --name-only
     ```
-    Make sure the output shows ONLY library source files, no test files or manage.py!
+    
+    **The output MUST:**
+    - ✓ Show ONLY library source files (django/django/, matplotlib/lib/, etc.)
+    - ✗ NOT show ANY test files (tests/, test_*.py)
+    - ✗ NOT show manage.py, setup.py, or config files
+    
+    **If you see ANY test files in git diff, you MUST REVERT those changes immediately!**
+    
+    To revert test file changes:
+    ```bash
+    git checkout HEAD -- tests/
+    ```
 
     ## Submission
     When you've completed your work (reading, editing, testing), and cannot make further progress

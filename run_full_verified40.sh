@@ -83,10 +83,9 @@ if command -v docker >/dev/null 2>&1; then
 fi
 
 mini-extra swebench \
-  --model "$MODEL_NAME" \
+  --model gemini/gemini-2.5-flash \
   --subset verified-40 \
-  --workers "$WORKERS" \
-  --output deliverables_midterm/generation
+  --output deliverables_final/generation
 
 if [[ ! -f "deliverables_midterm/generation/preds.json" ]]; then
   err "preds.json not found — generation may have failed."

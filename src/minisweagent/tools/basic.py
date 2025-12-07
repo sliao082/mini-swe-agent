@@ -308,10 +308,20 @@ class WriteFile:
 
                 lines = existing_content.splitlines(keepends=True)
                 start_idx = start_line - 1
-                end_idx = end_line if end_line else start_line
-
-                content_lines = content.rstrip("\n").split("\n")
-                content_lines = [line + "\n" for line in content_lines]
+                end_idx = end_line if end_line is not None else start_line
+                if content.endswith("\n"):
+                    content_lines = content.splitlines(keepends=True)
+                    if not content_lines or not content_lines[-1].endswith("\n"):
+                        if content_lines:
+                            content_lines[-1] += "\n"
+                        else:
+                            content_lines = ["\n"]
+                else:
+                    content_lines = content.splitlines()
+                    content_lines = [line + "\n" for line in content_lines]
+                    if end_idx >= len(lines):
+                        if content_lines:
+                            content_lines[-1] = content_lines[-1].rstrip("\n")
 
                 new_lines = lines[:start_idx] + content_lines + lines[end_idx:]
                 final_content = "".join(new_lines)
@@ -361,14 +371,22 @@ class WriteFile:
                 else:
                     lines = []
 
-                if end_line is None:
-                    end_line = start_line
-
                 start_idx = start_line - 1
-                end_idx = end_line
+                end_idx = end_line if end_line is not None else start_line
 
-                content_lines = content.rstrip("\n").split("\n")
-                content_lines = [line + "\n" for line in content_lines]
+                if content.endswith("\n"):
+                    content_lines = content.splitlines(keepends=True)
+                    if not content_lines or not content_lines[-1].endswith("\n"):
+                        if content_lines:
+                            content_lines[-1] += "\n"
+                        else:
+                            content_lines = ["\n"]
+                else:
+                    content_lines = content.splitlines()
+                    content_lines = [line + "\n" for line in content_lines]
+                    if end_idx >= len(lines):
+                        if content_lines:
+                            content_lines[-1] = content_lines[-1].rstrip("\n")
 
                 new_lines = lines[:start_idx] + content_lines + lines[end_idx:]
                 final_content = "".join(new_lines)

@@ -21,7 +21,7 @@ conda activate sweagent 2>/dev/null || {
 }
 
 # Check if preds.json exists
-PREDS_FILE="deliverables_midterm/generation/preds.json"
+PREDS_FILE="deliverables_final3/generation/preds.json"
 if [[ ! -f "$PREDS_FILE" ]]; then
   err "preds.json not found at $PREDS_FILE"
   err "Please run test_slice.sh or run_full_verified40.sh first."
@@ -49,8 +49,8 @@ python -m swebench.harness.run_evaluation \
   --predictions_path "../$PREDS_FILE" \
   --run_id final_eval
 
-# Move evaluation result to deliverables_midterm with correct name
-log "Moving evaluation result to deliverables_midterm..."
+# Move evaluation result to deliverables_final with correct name
+log "Moving evaluation result to deliverables_final3..."
 cd ..
 
 # Ensure filename is correct
@@ -62,9 +62,9 @@ fi
 
 if [[ -n "$EVAL_FILE" ]]; then
   # Key: rename to required format
-  cp "$EVAL_FILE" deliverables_midterm/gemini__gemini-2.5-flash.eval.json
+  cp "$EVAL_FILE" deliverables_final/gemini__gemini-2.5-flash.eval.json
   log "Evaluation completed!"
-  log "Evaluation result saved to: deliverables_midterm/gemini__gemini-2.5-flash.eval.json"
+  log "Evaluation result saved to: deliverables_final3/gemini__gemini-2.5-flash.eval.json"
   log ""
   log "You can now check the results and prepare your report."
 else

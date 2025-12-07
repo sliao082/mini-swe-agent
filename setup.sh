@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # setup_and_run_sweagent.sh
-# One-shot setup + smoke test + SWE-bench(Verified-40) + evaluation.
+# One-shot setup + smoke test + SWE-bench(Verified-50, slice 0:1) + evaluation.
 # Runs in the current repo (mini-swe-agent). Does NOT write your API key to disk.
 
 set -euo pipefail
@@ -38,52 +38,28 @@ conda activate sweagent
 log "Installing mini-swe-agent in editable mode (pip install -e .)…"
 pip install -e .
 
-# Install Vertex AI dependencies (if using Vertex AI)
-log "Installing Vertex AI dependencies (google-auth, google-cloud-aiplatform)…"
-pip install google-auth google-auth-oauthlib google-auth-httplib2 google-cloud-aiplatform 2>/dev/null || {
-  warn "Failed to install some Vertex AI dependencies. Continuing anyway."
-}
-
-# --- 3) Load Vertex AI configuration & set model ---------------------------
-# Load Vertex AI configuration
-if [[ -f ~/.gcp_vertex_ai_config.sh ]]; then
-  log "Loading Vertex AI configuration from ~/.gcp_vertex_ai_config.sh"
-  source ~/.gcp_vertex_ai_config.sh
-else
-  err "~/.gcp_vertex_ai_config.sh not found. Vertex AI requires this config file."
-  err "Please create it with:"
-  err "  export GOOGLE_APPLICATION_CREDENTIALS='\$(pwd)/unicview-1d8be689e607.json'"
-  err "  export GCP_PROJECT_ID='unicview'"
-  err "  export GCP_LOCATION='us-central1'"
+# --- 3) Gather API key & set model ------------------------------------------
+MODEL_NAME="gemini/gemini-2.5-flash"
+if [[ -z "${GEMINI_API_KEY:-}" ]]; then
+  read -r -s -p "Enter your Google AI Studio GEMINI_API_KEY: " GEMINI_API_KEY
+  echo
+fi
+if [[ -z "${GEMINI_API_KEY:-}" ]]; then
+  err "GEMINI_API_KEY is empty."
   exit 1
 fi
 
-# Verify Vertex AI credentials
-if [[ -z "${GOOGLE_APPLICATION_CREDENTIALS:-}" ]]; then
-  err "GOOGLE_APPLICATION_CREDENTIALS not set. Please check ~/.gcp_vertex_ai_config.sh"
-  exit 1
-fi
-
-if [[ ! -f "${GOOGLE_APPLICATION_CREDENTIALS}" ]]; then
-  err "Credentials file not found: ${GOOGLE_APPLICATION_CREDENTIALS}"
-  err "Please ensure the path is correct in ~/.gcp_vertex_ai_config.sh"
-  exit 1
-fi
-
-# Set model to use Vertex AI
-MODEL_NAME="vertex_ai/gemini-2.5-flash"
+# Export for this session. Also set MSWEA_MODEL_API_KEY for mini's convenience.
+export GEMINI_API_KEY
+export MSWEA_MODEL_API_KEY="$GEMINI_API_KEY"
 export MSWEA_MODEL_NAME="$MODEL_NAME"
 
-# Vertex AI uses Application Default Credentials, not API key
-# Export GCP project and location if available
-export GCP_PROJECT_ID="${GCP_PROJECT_ID:-unicview}"
-export GCP_LOCATION="${GCP_LOCATION:-us-central1}"
-
-log "Using Vertex AI with:"
-log "  Model: $MODEL_NAME"
-log "  Project: $GCP_PROJECT_ID"
-log "  Location: $GCP_LOCATION"
-log "  Credentials: ${GOOGLE_APPLICATION_CREDENTIALS}"
+log "Sanity check: hitting Generative Language API with curl…"
+curl -sS "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent" \
+  -H 'Content-Type: application/json' \
+  -H "x-goog-api-key: $GEMINI_API_KEY" \
+  -d '{ "contents": [ { "parts": [ { "text": "ping" } ] } ] }' \
+  | (head -c 400 || true) && echo
 
 # --- 4) Try mini (quick prompt) ---------------------------------------------
 log "Quick mini prompt test…"
@@ -123,27 +99,20 @@ else
   exit 1
 fi
 
-# --- 6) Generate patches for SWE-bench Verified-50 --------------
-CPU_CORES=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo "8")
-WORKERS=${WORKERS:-25}
-if [[ $WORKERS -gt 50 ]]; then
-  WORKERS=50
-fi
-
-log "Running mini-extra swebench on Verified-50 (full subset, 50 instances)…"
-log "Using $WORKERS parallel workers (CPU cores: $CPU_CORES, paid Vertex AI - no rate limits)"
-mkdir -p deliverables_midterm/generation
+# --- 6) Generate patches for SWE-bench Verified-50 (slice 0:1) --------------
+log "Running mini-extra swebench on Verified-50 (slice 0:1)…"
+mkdir -p output
 mini-extra swebench \
-  --model "$MODEL_NAME" \
+  --model gemini/gemini-2.5-flash \
   --subset verified-50 \
-  --workers "$WORKERS" \
-  --output deliverables_midterm/generation
+  --slice 0:1 \
+  --output example1/generation
 
-if [[ ! -f "deliverables_midterm/generation/preds.json" ]]; then
-  err "preds.json not found in ./deliverables_midterm/generation — generation may have failed."
+if [[ ! -f "output/preds.json" ]]; then
+  err "preds.json not found in ./output — generation may have failed."
   exit 1
 fi
-log "Generated ./deliverables_midterm/generation/preds.json"
+log "Generated ./output/preds.json"
 
 # --- 7) Install SWE-bench harness and evaluate ------------------------------
 if [[ -d "SWE-bench" ]]; then
@@ -159,24 +128,16 @@ pip install -e .
 log "Evaluating preds.json …"
 python -m swebench.harness.run_evaluation \
   --dataset_name princeton-nlp/SWE-Bench_Verified \
-  --predictions_path ../deliverables_midterm/generation/preds.json \
-  --run_id final_eval
+  --predictions_path ../output/preds.json \
+  --run_id output_eval
 
-# Move evaluation result to deliverables_midterm
-log "Moving evaluation result to deliverables_midterm..."
+log "Evaluation done. Look for a JSON report in SWE-bench/ (name includes model + run_id)."
+
 popd >/dev/null
-EVAL_FILE=$(find SWE-bench -name "*final_eval.json" -type f | head -1)
-if [[ -n "$EVAL_FILE" ]]; then
-  cp "$EVAL_FILE" deliverables_midterm/
-  log "Evaluation result saved to: deliverables_midterm/$(basename "$EVAL_FILE")"
-else
-  warn "Could not find evaluation result file. Check SWE-bench/ directory."
-fi
 
-log "All done
+log "All done ✅
 - Env: conda 'sweagent'
-- Model: $MODEL_NAME (Vertex AI)
-- Project: $GCP_PROJECT_ID
-- Predictions: $(pwd)/deliverables_midterm/generation/preds.json
-- Evaluation:  $(pwd)/deliverables_midterm/*.json
+- Model: $MODEL_NAME
+- Predictions: $(pwd)/output/preds.json
+- Reports:    $(pwd)/SWE-bench/*.json (from the evaluation step)
 "
