@@ -60,6 +60,13 @@ from .grep import Grep
 from .search_file_content import SearchFileContent
 from .web_search import WebSearch
 from .todo_task import todo_task
+from .find_files import FindFiles
+from .list_directory import ListDirectory
+from .grep_directory import GrepDirectory
+from .run_test import RunTest
+from .check_syntax import CheckSyntax
+from .find_definition import FindDefinition
+from .apply_patch import ApplyPatch
 
 __all__ = [
     "Tool", 
@@ -72,4 +79,11 @@ __all__ = [
     "SearchFileContent",
     "WebSearch",
     "todo_task",
+    "FindFiles",
+    "ListDirectory",
+    "GrepDirectory",
+    "RunTest",
+    "CheckSyntax",
+    "FindDefinition",
+    "ApplyPatch",
 ]

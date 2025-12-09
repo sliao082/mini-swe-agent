@@ -1,11 +1,11 @@
 {
     "total_instances": 500,
-    "submitted_instances": 39,
-    "completed_instances": 37,
-    "resolved_instances": 14,
-    "unresolved_instances": 23,
-    "empty_patch_instances": 1,
-    "error_instances": 1,
+    "submitted_instances": 40,
+    "completed_instances": 38,
+    "resolved_instances": 21,
+    "unresolved_instances": 17,
+    "empty_patch_instances": 2,
+    "error_instances": 0,
     "completed_ids": [
         "django__django-10880",
         "django__django-11095",
@@ -17,7 +17,6 @@
         "django__django-13363",
         "django__django-13417",
         "django__django-14007",
-        "django__django-14017",
         "django__django-14855",
         "django__django-15103",
         "django__django-15280",
@@ -28,6 +27,8 @@
         "django__django-16136",
         "django__django-16560",
         "django__django-16661",
+        "matplotlib__matplotlib-23299",
+        "matplotlib__matplotlib-24870",
         "matplotlib__matplotlib-25332",
         "psf__requests-2317",
         "pydata__xarray-6461",
@@ -296,7 +297,6 @@
         "matplotlib__matplotlib-24570",
         "matplotlib__matplotlib-24627",
         "matplotlib__matplotlib-24637",
-        "matplotlib__matplotlib-24870",
         "matplotlib__matplotlib-24970",
         "matplotlib__matplotlib-25122",
         "matplotlib__matplotlib-25287",
@@ -509,6 +509,7 @@
         "sympy__sympy-24661"
     ],
     "empty_patch_ids": [
+        "django__django-14017",
         "matplotlib__matplotlib-20826"
     ],
     "submitted_ids": [
@@ -535,6 +536,7 @@
         "django__django-16661",
         "matplotlib__matplotlib-20826",
         "matplotlib__matplotlib-23299",
+        "matplotlib__matplotlib-24870",
         "matplotlib__matplotlib-25332",
         "psf__requests-2317",
         "pydata__xarray-6461",
@@ -554,6 +556,8 @@
     ],
     "resolved_ids": [
         "django__django-10880",
+        "django__django-11095",
+        "django__django-11532",
         "django__django-11880",
         "django__django-13089",
         "django__django-13363",
@@ -561,31 +565,30 @@
         "django__django-14855",
         "django__django-15103",
         "django__django-15315",
+        "django__django-15368",
+        "django__django-15987",
         "django__django-16136",
+        "django__django-16661",
+        "matplotlib__matplotlib-25332",
         "pydata__xarray-6461",
         "pytest-dev__pytest-5809",
+        "pytest-dev__pytest-7982",
         "scikit-learn__scikit-learn-13142",
         "sympy__sympy-15017",
         "sympy__sympy-17139"
     ],
     "unresolved_ids": [
-        "django__django-11095",
         "django__django-11265",
         "django__django-11333",
-        "django__django-11532",
         "django__django-13417",
-        "django__django-14017",
         "django__django-15280",
-        "django__django-15368",
         "django__django-15863",
-        "django__django-15987",
         "django__django-16560",
-        "django__django-16661",
-        "matplotlib__matplotlib-25332",
+        "matplotlib__matplotlib-23299",
+        "matplotlib__matplotlib-24870",
         "psf__requests-2317",
         "pydata__xarray-6992",
         "pylint-dev__pylint-4661",
-        "pytest-dev__pytest-7982",
         "sphinx-doc__sphinx-8595",
         "sphinx-doc__sphinx-8721",
         "sympy__sympy-13615",
@@ -593,8 +596,6 @@
         "sympy__sympy-14531",
         "sympy__sympy-19346"
     ],
-    "error_ids": [
-        "matplotlib__matplotlib-23299"
-    ],
+    "error_ids": [],
     "schema_version": 2
 }
